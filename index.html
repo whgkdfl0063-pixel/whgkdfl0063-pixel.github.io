@@ -213,6 +213,26 @@
     height:16px;
     margin-top:6px;
   }
+  .formula-box{
+    margin-top:14px;
+    padding:12px 14px;
+    background:#F4F7F5;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-size:13px;
+  }
+  .formula-box summary{
+    cursor:pointer;
+    font-weight:600;
+    color:var(--teal-deep);
+  }
+  .formula-box p{
+    margin:10px 0 0;
+    color:var(--ink-soft);
+    line-height:1.7;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;
+  }
   .content{margin-top:36px;}
   .content h2{
     font-family:'Fraunces',serif;
@@ -295,22 +315,52 @@
         <input type="number" id="yearsNum" value="10" step="1" oninput="syncFromNumber('years')">
       </div>
     </div>
+    <div class="row2">
+      <div class="field">
+        <label>Expense Ratio (%)</label>
+        <div class="control-row">
+          <input type="range" id="expenseRatio" min="0" max="3" step="0.01" value="0.05" oninput="syncFromSlider('expenseRatio')">
+          <input type="number" id="expenseRatioNum" value="0.05" step="0.01" oninput="syncFromNumber('expenseRatio')">
+        </div>
+      </div>
+      <div class="field">
+        <label>Annual Inflation (%)</label>
+        <div class="control-row">
+          <input type="range" id="inflationRate" min="0" max="10" step="0.1" value="3" oninput="syncFromSlider('inflationRate')">
+          <input type="number" id="inflationRateNum" value="3" step="0.1" oninput="syncFromNumber('inflationRate')">
+        </div>
+      </div>
+    </div>
 
     <div class="divider"></div>
 
-    <div class="result-head">Projected Final Balance</div>
+    <div class="result-head">Projected Final Balance <span class="badge">Net of Fees</span></div>
     <div class="result-num" id="finalAmount">-</div>
+    <div class="result-head" style="margin-top:-6px;">Inflation-Adjusted (Today's Dollars)</div>
+    <div class="result-num" id="realAmount" style="font-size:24px;color:var(--ink-soft);">-</div>
     <div class="underline" id="cUnderline"></div>
 
     <table>
       <tr><td class="label">Total Principal Invested</td><td id="principalOut">-</td></tr>
       <tr><td class="label">Investment Gain (Compound Effect)</td><td id="profitOut">-</td></tr>
       <tr><td class="label">Return on Principal</td><td id="roiOut">-</td></tr>
+      <tr><td class="label">Net Return After Fees</td><td id="netRateOut">-</td></tr>
     </table>
 
     <canvas id="compoundChart"></canvas>
-    <div class="note">Calculated using monthly compounding. Actual returns will vary depending on market conditions. Taxes and fees are not included.</div>
+    <div class="note">Calculated using monthly compounding. The expense ratio is subtracted from your expected annual return to estimate a net return. The inflation-adjusted figure discounts the final balance back to today's purchasing power. Taxes are not included.</div>
+
+    <details class="formula-box">
+      <summary>How is this calculated?</summary>
+      <p><b>Net annual return</b> = Expected Return − Expense Ratio</p>
+      <p><b>Future Value</b> = Initial × (1 + r)ⁿ + Monthly × [((1 + r)ⁿ − 1) / r]<br>
+      where r = net monthly return, n = number of months</p>
+      <p><b>Inflation-adjusted value</b> = Future Value ÷ (1 + inflation rate)^years</p>
+    </details>
+
     <button class="share-btn" onclick="shareResult('compound')">🔗 Copy Share Link</button>
+    <button class="share-btn" onclick="downloadImage('panelCompound', 'compound-interest-result')">📷 Download Result as Image</button>
+    <button class="share-btn" onclick="saveNumbers('compound')">💾 Save My Numbers</button>
     <div class="share-msg" id="shareMsgCompound"></div>
   </div>
 
@@ -334,6 +384,7 @@
           <option value="QYLD|11.5|12">QYLD (Monthly)</option>
         </optgroup>
       </select>
+      <div style="font-size:11px;color:var(--ink-soft);margin-top:5px;">Reference yields as of <span id="dataAsOfDate">[July 9, 2026]</span> — verify current figures with the fund provider.</div>
     </div>
     <div class="field">
       <label>Investment Amount ($)</label>
@@ -367,6 +418,17 @@
         <input type="number" id="dTaxRateNum" value="15" step="0.5" oninput="syncFromNumber('dTaxRate')">
       </div>
     </div>
+    <div class="field">
+      <label>Display Currency</label>
+      <select id="dCurrency" onchange="calcDividend()">
+        <option value="USD" selected>USD ($)</option>
+        <option value="KRW">KRW (₩)</option>
+        <option value="EUR">EUR (€)</option>
+        <option value="JPY">JPY (¥)</option>
+        <option value="GBP">GBP (£)</option>
+      </select>
+      <div style="font-size:11px;color:var(--ink-soft);margin-top:5px;" id="fxNote">Exchange rate: loading live rate…</div>
+    </div>
 
     <div class="divider"></div>
 
@@ -381,8 +443,19 @@
       <tr><td class="label">Monthly Average (After Tax)</td><td id="dMonthlyAvg">-</td></tr>
     </table>
 
-    <div class="note">Dividend yields shown when selecting an ETF are <b>rough historical reference figures only</b>. Actual yields change constantly with share price and fund policy — always check current data before investing. The tax rate defaults to 15% as a placeholder; adjust it to match your own country's dividend withholding tax rate.</div>
+    <div class="note">Dividend yields shown when selecting an ETF are <b>rough historical reference figures only</b>. Actual yields change constantly with share price and fund policy — always check current data before investing. The tax rate defaults to 15% as a placeholder; adjust it to match your own country's dividend withholding tax rate. Currency conversion uses a live exchange rate fetched on page load (falls back to a fixed reference rate if unavailable).</div>
+
+    <details class="formula-box">
+      <summary>How is this calculated?</summary>
+      <p><b>Annual Dividend (Pre-Tax)</b> = Investment Amount × Dividend Yield</p>
+      <p><b>Per Payout</b> = Annual Dividend ÷ Payout Frequency</p>
+      <p><b>After-Tax Annual</b> = Annual Dividend × (1 − Tax Rate)</p>
+      <p>All amounts are converted from USD to your selected display currency using the current exchange rate.</p>
+    </details>
+
     <button class="share-btn" onclick="shareResult('dividend')">🔗 Copy Share Link</button>
+    <button class="share-btn" onclick="downloadImage('panelDividend', 'etf-dividend-result')">📷 Download Result as Image</button>
+    <button class="share-btn" onclick="saveNumbers('dividend')">💾 Save My Numbers</button>
     <div class="share-msg" id="shareMsgDividend"></div>
   </div>
 
@@ -432,7 +505,17 @@
     </table>
 
     <div class="note">This works backward from your goal: enter the amount you want to reach, your timeframe, and an assumed return, and it solves for the monthly contribution needed to get there. If the starting amount alone already exceeds your target, the required monthly contribution will show as $0.</div>
+
+    <details class="formula-box">
+      <summary>How is this calculated?</summary>
+      <p><b>Future Value of Starting Amount</b> = Starting Amount × (1 + r)ⁿ</p>
+      <p><b>Required Monthly Contribution</b> = (Target − Future Value of Starting Amount) ÷ [((1 + r)ⁿ − 1) / r]<br>
+      where r = monthly return, n = number of months</p>
+    </details>
+
     <button class="share-btn" onclick="shareResult('goal')">🔗 Copy Share Link</button>
+    <button class="share-btn" onclick="downloadImage('panelGoal', 'goal-seek-result')">📷 Download Result as Image</button>
+    <button class="share-btn" onclick="saveNumbers('goal')">💾 Save My Numbers</button>
     <div class="share-msg" id="shareMsgGoal"></div>
   </div>
 
@@ -480,12 +563,46 @@
 
   <footer>
     <a href="about.html">About</a> · <a href="privacy-policy.html">Privacy Policy</a>
+    <div style="margin-top:8px;">Last updated: <span id="footerDate">[July 9, 2026]</span></div>
   </footer>
 
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script>
 function fmt(n){ return '$' + Math.round(n).toLocaleString('en-US'); }
+
+// ---- Currency conversion ----
+const CURRENCY_SYMBOLS = { USD:'$', KRW:'₩', EUR:'€', JPY:'¥', GBP:'£' };
+const FALLBACK_RATES = { USD:1, KRW:1380, EUR:0.92, JPY:157, GBP:0.79 };
+let exchangeRates = { ...FALLBACK_RATES };
+let ratesAreLive = false;
+
+fetch('https://open.er-api.com/v6/latest/USD')
+  .then(res => res.json())
+  .then(data => {
+    if(data && data.rates){
+      Object.keys(CURRENCY_SYMBOLS).forEach(code => {
+        if(data.rates[code]) exchangeRates[code] = data.rates[code];
+      });
+      ratesAreLive = true;
+      const fxNote = document.getElementById('fxNote');
+      if(fxNote) fxNote.textContent = 'Live exchange rate loaded (1 USD ≈ ' + exchangeRates[document.getElementById('dCurrency').value].toFixed(2) + ' ' + document.getElementById('dCurrency').value + ')';
+      calcDividend();
+    }
+  })
+  .catch(() => {
+    const fxNote = document.getElementById('fxNote');
+    if(fxNote) fxNote.textContent = 'Using fallback reference rates (live rate unavailable)';
+  });
+
+function fmtCurrency(usdAmount, code){
+  const rate = exchangeRates[code] || 1;
+  const converted = usdAmount * rate;
+  const symbol = CURRENCY_SYMBOLS[code] || '$';
+  const decimals = (code === 'KRW' || code === 'JPY') ? 0 : 0;
+  return symbol + Math.round(converted).toLocaleString('en-US', {maximumFractionDigits: decimals});
+}
 
 // keep slider and number input in sync for a given base id (e.g. 'init' <-> 'initNum')
 const MONEY_FIELDS = ['init','monthly','dInvest','gTarget','gInit'];
@@ -514,7 +631,7 @@ function syncFromMoneyNumber(id){
   runCalcFor(id);
 }
 function runCalcFor(id){
-  if(['init','monthly','rate','years'].includes(id)) calcCompound();
+  if(['init','monthly','rate','years','expenseRatio','inflationRate'].includes(id)) calcCompound();
   else if(['gTarget','gInit','gRate','gYears'].includes(id)) calcGoal();
   else calcDividend();
 }
@@ -546,9 +663,12 @@ function calcCompound(){
   const monthly = +document.getElementById('monthlyNum').value.replace(/,/g,'');
   const rate = +document.getElementById('rateNum').value;
   const years = +document.getElementById('yearsNum').value;
+  const expenseRatio = +document.getElementById('expenseRatioNum').value;
+  const inflationRate = +document.getElementById('inflationRateNum').value;
 
+  const netRate = Math.max(0, rate - expenseRatio);
   const n = years*12;
-  const r = (rate/100)/12;
+  const r = (netRate/100)/12;
   const history = [];
   let fv = init;
   for(let m=1; m<=n; m++){
@@ -558,11 +678,14 @@ function calcCompound(){
   const principal = init + monthly*n;
   const profit = fv - principal;
   const roi = principal>0 ? (profit/principal*100) : 0;
+  const realValue = fv / Math.pow(1 + inflationRate/100, years);
 
   document.getElementById('finalAmount').innerHTML = fmt(fv) + ' <small>(after ' + years + ' years)</small>';
+  document.getElementById('realAmount').textContent = fmt(realValue);
   document.getElementById('principalOut').textContent = fmt(principal);
   document.getElementById('profitOut').textContent = '+' + fmt(profit);
   document.getElementById('roiOut').textContent = roi.toFixed(1) + '%';
+  document.getElementById('netRateOut').textContent = netRate.toFixed(2) + '%';
 
   setTimeout(()=>{ document.getElementById('cUnderline').style.width = Math.min(100, roi) + '%'; }, 30);
   drawChart(history, years);
@@ -599,6 +722,7 @@ function calcDividend(){
   const yieldPct = +document.getElementById('dYieldNum').value;
   const freq = +document.getElementById('dFreq').value;
   const taxRate = +document.getElementById('dTaxRateNum').value;
+  const currency = document.getElementById('dCurrency').value;
 
   const annual = invest * (yieldPct/100);
   const perPayout = annual/freq;
@@ -606,18 +730,21 @@ function calcDividend(){
   const afterTax = annual - tax;
   const monthlyAvg = afterTax/12;
 
-  document.getElementById('dAnnual').innerHTML = fmt(annual);
-  document.getElementById('dPerPayout').textContent = fmt(perPayout);
-  document.getElementById('dTax').textContent = '-' + fmt(tax);
-  document.getElementById('dAfterTax').textContent = fmt(afterTax);
-  document.getElementById('dMonthlyAvg').textContent = fmt(monthlyAvg);
+  document.getElementById('dAnnual').innerHTML = fmtCurrency(annual, currency);
+  document.getElementById('dPerPayout').textContent = fmtCurrency(perPayout, currency);
+  document.getElementById('dTax').textContent = '-' + fmtCurrency(tax, currency);
+  document.getElementById('dAfterTax').textContent = fmtCurrency(afterTax, currency);
+  document.getElementById('dMonthlyAvg').textContent = fmtCurrency(monthlyAvg, currency);
+
+  const fxNote = document.getElementById('fxNote');
+  if(fxNote){
+    const prefix = ratesAreLive ? 'Live exchange rate: ' : 'Fallback reference rate: ';
+    fxNote.textContent = currency === 'USD' ? 'Amounts shown in USD.' : prefix + '1 USD ≈ ' + exchangeRates[currency].toFixed(2) + ' ' + currency;
+  }
 
   setTimeout(()=>{ document.getElementById('dUnderline').style.width = Math.min(100, yieldPct*6) + '%'; }, 30);
 }
 
-calcCompound();
-calcDividend();
-calcGoal();
 window.addEventListener('resize', ()=>calcCompound());
 
 function calcGoal(){
@@ -662,12 +789,15 @@ function shareResult(mode){
     params.set('monthly', document.getElementById('monthlyNum').value.replace(/,/g,''));
     params.set('rate', document.getElementById('rateNum').value);
     params.set('years', document.getElementById('yearsNum').value);
+    params.set('expenseRatio', document.getElementById('expenseRatioNum').value);
+    params.set('inflationRate', document.getElementById('inflationRateNum').value);
   } else if(mode === 'dividend'){
     params.set('ticker', document.getElementById('ticker').value);
     params.set('dInvest', document.getElementById('dInvestNum').value.replace(/,/g,''));
     params.set('dYield', document.getElementById('dYieldNum').value);
     params.set('dFreq', document.getElementById('dFreq').value);
     params.set('dTaxRate', document.getElementById('dTaxRateNum').value);
+    params.set('dCurrency', document.getElementById('dCurrency').value);
   } else if(mode === 'goal'){
     params.set('gTarget', document.getElementById('gTargetNum').value.replace(/,/g,''));
     params.set('gInit', document.getElementById('gInitNum').value.replace(/,/g,''));
@@ -692,10 +822,79 @@ function shareResult(mode){
   }
 }
 
+// ---- Download result as image ----
+function downloadImage(panelId, filename){
+  const el = document.getElementById(panelId);
+  if(typeof html2canvas === 'undefined'){
+    alert('Image export library failed to load. Please check your connection and try again.');
+    return;
+  }
+  html2canvas(el, { backgroundColor: '#FFFFFF', scale: 2 }).then(canvas => {
+    const link = document.createElement('a');
+    link.download = filename + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+}
+
+// ---- Save / load numbers via localStorage ----
+const STORAGE_KEYS = {
+  compound: ['init','monthly','rate','years','expenseRatio','inflationRate'],
+  dividend: ['ticker','dInvest','dYield','dFreq','dTaxRate','dCurrency'],
+  goal: ['gTarget','gInit','gRate','gYears']
+};
+
+function saveNumbers(mode){
+  const ids = STORAGE_KEYS[mode];
+  const data = {};
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if(el) data[id] = el.value;
+  });
+  try{
+    localStorage.setItem('ezdivi_' + mode, JSON.stringify(data));
+    const msgId = mode === 'compound' ? 'shareMsgCompound' : mode === 'dividend' ? 'shareMsgDividend' : 'shareMsgGoal';
+    const msgEl = document.getElementById(msgId);
+    msgEl.textContent = '✓ Saved! Your numbers will load automatically next visit.';
+    setTimeout(()=>{ msgEl.textContent = ''; }, 3000);
+  } catch(e){
+    console.warn('Could not save to localStorage', e);
+  }
+}
+
+function loadSavedNumbers(){
+  Object.keys(STORAGE_KEYS).forEach(mode => {
+    try{
+      const raw = localStorage.getItem('ezdivi_' + mode);
+      if(!raw) return;
+      const data = JSON.parse(raw);
+      Object.keys(data).forEach(id => {
+        const el = document.getElementById(id);
+        if(!el) return;
+        el.value = data[id];
+        const num = document.getElementById(id+'Num');
+        if(num){
+          num.value = MONEY_FIELDS.includes(id) ? (+data[id]).toLocaleString('en-US') : data[id];
+        }
+      });
+    } catch(e){
+      console.warn('Could not load from localStorage', e);
+    }
+  });
+}
+
 // ---- Load shared values from URL on page load ----
 (function loadFromURL(){
   const params = new URLSearchParams(window.location.search);
-  if(![...params.keys()].length) return;
+
+  if(![...params.keys()].length){
+    // No shared link — restore any previously saved numbers instead
+    loadSavedNumbers();
+    calcCompound();
+    calcDividend();
+    calcGoal();
+    return;
+  }
 
   const setPair = (id, val) => {
     const num = document.getElementById(id+'Num');
@@ -713,12 +912,15 @@ function shareResult(mode){
   if(params.has('monthly')) setPair('monthly', params.get('monthly'));
   if(params.has('rate')) setPair('rate', params.get('rate'));
   if(params.has('years')) setPair('years', params.get('years'));
+  if(params.has('expenseRatio')) setPair('expenseRatio', params.get('expenseRatio'));
+  if(params.has('inflationRate')) setPair('inflationRate', params.get('inflationRate'));
 
   if(params.has('ticker')) document.getElementById('ticker').value = params.get('ticker');
   if(params.has('dInvest')) setPair('dInvest', params.get('dInvest'));
   if(params.has('dYield')) setPair('dYield', params.get('dYield'));
   if(params.has('dFreq')) document.getElementById('dFreq').value = params.get('dFreq');
   if(params.has('dTaxRate')) setPair('dTaxRate', params.get('dTaxRate'));
+  if(params.has('dCurrency')) document.getElementById('dCurrency').value = params.get('dCurrency');
 
   if(params.has('gTarget')) setPair('gTarget', params.get('gTarget'));
   if(params.has('gInit')) setPair('gInit', params.get('gInit'));

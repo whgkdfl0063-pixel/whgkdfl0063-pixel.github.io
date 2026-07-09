@@ -192,6 +192,27 @@
     border-radius:20px;
     margin-left:6px;
   }
+  .share-btn{
+    margin-top:14px;
+    width:100%;
+    padding:10px;
+    background:#F4F7F5;
+    border:1px solid var(--line);
+    border-radius:8px;
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+    font-weight:600;
+    color:var(--teal-deep);
+    cursor:pointer;
+  }
+  .share-btn:hover{background:#E9EFEB;}
+  .share-msg{
+    text-align:center;
+    font-size:12px;
+    color:var(--good);
+    height:16px;
+    margin-top:6px;
+  }
   .content{margin-top:36px;}
   .content h2{
     font-family:'Fraunces',serif;
@@ -241,6 +262,7 @@
   <div class="tabs">
     <div class="tab active" id="tabCompound" onclick="switchTab('compound')">Compound Interest</div>
     <div class="tab" id="tabDividend" onclick="switchTab('dividend')">ETF Dividend</div>
+    <div class="tab" id="tabGoal" onclick="switchTab('goal')">Goal Seek</div>
   </div>
 
   <!-- Compound Interest Calculator -->
@@ -288,6 +310,8 @@
 
     <canvas id="compoundChart"></canvas>
     <div class="note">Calculated using monthly compounding. Actual returns will vary depending on market conditions. Taxes and fees are not included.</div>
+    <button class="share-btn" onclick="shareResult('compound')">🔗 Copy Share Link</button>
+    <div class="share-msg" id="shareMsgCompound"></div>
   </div>
 
   <!-- ETF Dividend Calculator -->
@@ -358,6 +382,58 @@
     </table>
 
     <div class="note">Dividend yields shown when selecting an ETF are <b>rough historical reference figures only</b>. Actual yields change constantly with share price and fund policy — always check current data before investing. The tax rate defaults to 15% as a placeholder; adjust it to match your own country's dividend withholding tax rate.</div>
+    <button class="share-btn" onclick="shareResult('dividend')">🔗 Copy Share Link</button>
+    <div class="share-msg" id="shareMsgDividend"></div>
+  </div>
+
+  <!-- Goal Seek Calculator -->
+  <div class="card" id="panelGoal" style="display:none;">
+    <div class="field">
+      <label>Target Amount ($)</label>
+      <div class="control-row">
+        <input type="range" id="gTarget" min="0" max="1000000" step="5000" value="100000" oninput="syncFromSlider('gTarget')">
+        <input type="text" inputmode="numeric" id="gTargetNum" value="100,000" oninput="syncFromMoneyNumber('gTarget')">
+      </div>
+    </div>
+    <div class="field">
+      <label>Starting Amount ($)</label>
+      <div class="control-row">
+        <input type="range" id="gInit" min="0" max="200000" step="500" value="1000" oninput="syncFromSlider('gInit')">
+        <input type="text" inputmode="numeric" id="gInitNum" value="1,000" oninput="syncFromMoneyNumber('gInit')">
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>Expected Annual Return (%)</label>
+        <div class="control-row">
+          <input type="range" id="gRate" min="0" max="20" step="0.1" value="7" oninput="syncFromSlider('gRate')">
+          <input type="number" id="gRateNum" value="7" step="0.1" oninput="syncFromNumber('gRate')">
+        </div>
+      </div>
+      <div class="field">
+        <label>Time Frame (Years)</label>
+        <div class="control-row">
+          <input type="range" id="gYears" min="1" max="40" step="1" value="10" oninput="syncFromSlider('gYears')">
+          <input type="number" id="gYearsNum" value="10" step="1" oninput="syncFromNumber('gYears')">
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="result-head">Required Monthly Contribution</div>
+    <div class="result-num" id="gMonthlyNeeded">-</div>
+    <div class="underline" id="gUnderline"></div>
+
+    <table>
+      <tr><td class="label">Target Amount</td><td id="gTargetOut">-</td></tr>
+      <tr><td class="label">Total You'll Contribute</td><td id="gContribOut">-</td></tr>
+      <tr><td class="label">Growth From Compounding</td><td id="gGrowthOut">-</td></tr>
+    </table>
+
+    <div class="note">This works backward from your goal: enter the amount you want to reach, your timeframe, and an assumed return, and it solves for the monthly contribution needed to get there. If the starting amount alone already exceeds your target, the required monthly contribution will show as $0.</div>
+    <button class="share-btn" onclick="shareResult('goal')">🔗 Copy Share Link</button>
+    <div class="share-msg" id="shareMsgGoal"></div>
   </div>
 
   <!-- Explanatory content -->
@@ -412,7 +488,7 @@
 function fmt(n){ return '$' + Math.round(n).toLocaleString('en-US'); }
 
 // keep slider and number input in sync for a given base id (e.g. 'init' <-> 'initNum')
-const MONEY_FIELDS = ['init','monthly','dInvest'];
+const MONEY_FIELDS = ['init','monthly','dInvest','gTarget','gInit'];
 
 function syncFromSlider(id){
   const num = document.getElementById(id+'Num');
@@ -439,6 +515,7 @@ function syncFromMoneyNumber(id){
 }
 function runCalcFor(id){
   if(['init','monthly','rate','years'].includes(id)) calcCompound();
+  else if(['gTarget','gInit','gRate','gYears'].includes(id)) calcGoal();
   else calcDividend();
 }
 
@@ -458,8 +535,10 @@ function markCustom(){
 function switchTab(name){
   document.getElementById('tabCompound').classList.toggle('active', name==='compound');
   document.getElementById('tabDividend').classList.toggle('active', name==='dividend');
+  document.getElementById('tabGoal').classList.toggle('active', name==='goal');
   document.getElementById('panelCompound').style.display = name==='compound' ? 'block':'none';
   document.getElementById('panelDividend').style.display = name==='dividend' ? 'block':'none';
+  document.getElementById('panelGoal').style.display = name==='goal' ? 'block':'none';
 }
 
 function calcCompound(){
@@ -538,7 +617,121 @@ function calcDividend(){
 
 calcCompound();
 calcDividend();
+calcGoal();
 window.addEventListener('resize', ()=>calcCompound());
+
+function calcGoal(){
+  const target = +document.getElementById('gTargetNum').value.replace(/,/g,'');
+  const init = +document.getElementById('gInitNum').value.replace(/,/g,'');
+  const rate = +document.getElementById('gRateNum').value;
+  const years = +document.getElementById('gYearsNum').value;
+
+  const n = years*12;
+  const r = (rate/100)/12;
+  const growthFactor = Math.pow(1+r, n);
+  const initFV = init * growthFactor;
+  let monthlyNeeded = 0;
+
+  if(target <= initFV){
+    monthlyNeeded = 0;
+  } else if(r === 0){
+    monthlyNeeded = (target - initFV) / n;
+  } else {
+    monthlyNeeded = (target - initFV) / ((growthFactor - 1) / r);
+  }
+  monthlyNeeded = Math.max(0, monthlyNeeded);
+
+  const totalContrib = init + monthlyNeeded*n;
+  const growthFromCompounding = target - totalContrib;
+
+  document.getElementById('gMonthlyNeeded').innerHTML = fmt(monthlyNeeded) + ' <small>/ month</small>';
+  document.getElementById('gTargetOut').textContent = fmt(target);
+  document.getElementById('gContribOut').textContent = fmt(totalContrib);
+  document.getElementById('gGrowthOut').textContent = fmt(Math.max(0, growthFromCompounding));
+
+  const pct = totalContrib>0 ? Math.min(100, (growthFromCompounding/target)*100) : 0;
+  setTimeout(()=>{ document.getElementById('gUnderline').style.width = pct + '%'; }, 30);
+}
+
+// ---- Share link ----
+function shareResult(mode){
+  const params = new URLSearchParams();
+  params.set('tab', mode);
+  if(mode === 'compound'){
+    params.set('init', document.getElementById('initNum').value.replace(/,/g,''));
+    params.set('monthly', document.getElementById('monthlyNum').value.replace(/,/g,''));
+    params.set('rate', document.getElementById('rateNum').value);
+    params.set('years', document.getElementById('yearsNum').value);
+  } else if(mode === 'dividend'){
+    params.set('ticker', document.getElementById('ticker').value);
+    params.set('dInvest', document.getElementById('dInvestNum').value.replace(/,/g,''));
+    params.set('dYield', document.getElementById('dYieldNum').value);
+    params.set('dFreq', document.getElementById('dFreq').value);
+    params.set('dTaxRate', document.getElementById('dTaxRateNum').value);
+  } else if(mode === 'goal'){
+    params.set('gTarget', document.getElementById('gTargetNum').value.replace(/,/g,''));
+    params.set('gInit', document.getElementById('gInitNum').value.replace(/,/g,''));
+    params.set('gRate', document.getElementById('gRateNum').value);
+    params.set('gYears', document.getElementById('gYearsNum').value);
+  }
+  const url = window.location.origin + window.location.pathname + '?' + params.toString();
+  const msgId = mode === 'compound' ? 'shareMsgCompound' : mode === 'dividend' ? 'shareMsgDividend' : 'shareMsgGoal';
+  const msgEl = document.getElementById(msgId);
+
+  const showCopied = () => {
+    msgEl.textContent = '✓ Link copied to clipboard!';
+    setTimeout(()=>{ msgEl.textContent = ''; }, 2500);
+  };
+
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(showCopied).catch(()=>{
+      msgEl.textContent = url;
+    });
+  } else {
+    msgEl.textContent = url;
+  }
+}
+
+// ---- Load shared values from URL on page load ----
+(function loadFromURL(){
+  const params = new URLSearchParams(window.location.search);
+  if(![...params.keys()].length) return;
+
+  const setPair = (id, val) => {
+    const num = document.getElementById(id+'Num');
+    const slider = document.getElementById(id);
+    if(!num || !slider || val === null) return;
+    if(MONEY_FIELDS.includes(id)){
+      num.value = (+val).toLocaleString('en-US');
+    } else {
+      num.value = val;
+    }
+    slider.value = val;
+  };
+
+  if(params.has('init')) setPair('init', params.get('init'));
+  if(params.has('monthly')) setPair('monthly', params.get('monthly'));
+  if(params.has('rate')) setPair('rate', params.get('rate'));
+  if(params.has('years')) setPair('years', params.get('years'));
+
+  if(params.has('ticker')) document.getElementById('ticker').value = params.get('ticker');
+  if(params.has('dInvest')) setPair('dInvest', params.get('dInvest'));
+  if(params.has('dYield')) setPair('dYield', params.get('dYield'));
+  if(params.has('dFreq')) document.getElementById('dFreq').value = params.get('dFreq');
+  if(params.has('dTaxRate')) setPair('dTaxRate', params.get('dTaxRate'));
+
+  if(params.has('gTarget')) setPair('gTarget', params.get('gTarget'));
+  if(params.has('gInit')) setPair('gInit', params.get('gInit'));
+  if(params.has('gRate')) setPair('gRate', params.get('gRate'));
+  if(params.has('gYears')) setPair('gYears', params.get('gYears'));
+
+  calcCompound();
+  calcDividend();
+  calcGoal();
+
+  const tab = params.get('tab');
+  if(tab === 'dividend' || tab === 'goal') switchTab(tab);
+})();
 </script>
 </body>
 </html>
